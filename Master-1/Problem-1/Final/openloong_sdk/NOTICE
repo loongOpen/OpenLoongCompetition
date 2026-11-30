@@ -1,0 +1,34 @@
+OpenLoong SDK
+
+This project is part of OpenLoong Framework.
+Copyright (C) 2025, 国家地方共建人形机器人创新中心/人形机器人（上海）有限公司
+
+This product includes software developed at
+国家地方共建人形机器人创新中心/人形机器人（上海）有限公司 (http://www.openloong.net/).
+
+Third-party and derived-work notices
+------------------------------------
+
+1. MocapFrame protocol
+
+   The wire format implemented by src/control/mocap.py is derived from the
+   plan_teleop_wbc MocapFrame protocol in loong_ctrl_loco_plugin, which is
+   licensed under the Apache License, Version 2.0. The Python implementation in
+   this repository is an independent, bounded codec and does not require the
+   upstream LCM runtime.
+
+2. Robot model
+
+   robot/linglong_l_v2/robot.urdf is derived from
+   loong_gui_sim/runtime/linglong2_0/config/linglongT.urdf. The source file was
+   exported with SolidWorks to URDF Exporter (Stephen Brawner and contributors)
+   and is redistributed here for kinematics use. The URDF references mesh files
+   that are not included in this repository.
+
+3. Motion samples
+
+   Files under examples/motions/ are sample recordings from the OpenLoong
+   project and are provided for offline playback examples only.
+
+If you redistribute this repository or a wheel built from it, retain this
+NOTICE file and the LICENSE file together with the package.
