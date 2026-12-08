@@ -1,4 +1,4 @@
-"""Bundle authoritative robot resources into wheels without source copies."""
+"""Bundle the robot configuration pairs used by the host SDK."""
 from pathlib import Path
 import shutil
 
@@ -7,48 +7,40 @@ from setuptools.command.build_py import build_py
 
 
 class BuildPy(build_py):
-    """Install model resources from robot/<model> as private package data."""
+    """Install each robot's param.json and robot.urdf alongside the SDK."""
 
     def run(self):
         build_root = Path(self.build_lib).resolve()
         source_root = (Path(__file__).parent / self.get_package_dir("openloong")).resolve()
-        # openloong maps directly to src/. Reject every overlap before deleting
-        # stale output, including build_lib=src and build_lib=src/control.
-        if (build_root == source_root or source_root in build_root.parents
-                or build_root in source_root.parents):
-            raise RuntimeError("build_lib must not overlap the source root")
-        package_output = Path(self.build_lib) / "openloong"
-        # setuptools otherwise leaves removed Python packages in an existing
-        # build/lib tree, which can silently reintroduce them into a new wheel.
-        if package_output.is_symlink():
-            package_output.unlink()
-        elif package_output.exists():
-            shutil.rmtree(package_output)
-        # Earlier releases used these separate top-level Python namespaces.
-        # install_lib copies the whole build tree, including stale siblings.
-        for name in ("linglong_sdk", "linglong_l_sdk", "linglong_h_sdk",
-                     "control", "kinematics", "service", "src"):
-            retired = Path(self.build_lib) / name
-            if retired.is_symlink():
-                retired.unlink()
-            elif retired.exists():
-                shutil.rmtree(retired)
+        project = Path(__file__).resolve().parent
+        configs = project / "configs"
+        for root in (source_root, configs):
+            if build_root.is_relative_to(root) or root.is_relative_to(build_root):
+                raise RuntimeError("build_lib must not overlap the source root or configs")
+        # install_lib copies the whole build tree. Clear the package and its
+        # historical sibling namespaces so deleted modules stay out of the wheel.
+        for name in ("openloong", "linglong_sdk", "linglong_l_sdk", "linglong_h_sdk",
+                     "control", "kinematics", "service", "src", "resources", "configs"):
+            output = build_root / name
+            if output.is_symlink():
+                output.unlink()
+            elif output.exists():
+                shutil.rmtree(output)
         super().run()
-        source = Path(__file__).parent / "robot"
-        destination = package_output / "_robots"
-        for model in sorted(source.iterdir()):
-            if model.is_dir() and any((model / name).is_file()
-                                      for name in ("model.json", "layout.json")):
-                shutil.copytree(model, destination / model.name,
-                                ignore=shutil.ignore_patterns(
-                                    "__pycache__", "*.pyc", "*.onnx", "*.pt", "*.pth", "*.ckpt"))
+        for model in sorted((configs / "robots").iterdir()):
+            if model.is_dir():
+                target = build_root / "openloong" / "configs" / "robots" / model.name
+                target.mkdir(parents=True)
+                for filename in ("param.json", "robot.urdf"):
+                    shutil.copy2(model / filename, target / filename)
+                calibration = model / "joint_map.ini"
+                if calibration.is_file():
+                    shutil.copy2(calibration, target / calibration.name)
 
     def get_outputs(self, include_bytecode=1):
         outputs = super().get_outputs(include_bytecode)
-        destination = Path(self.build_lib) / "openloong" / "_robots"
-        if destination.is_dir():
-            outputs.extend(str(path) for path in sorted(destination.rglob("*"))
-                           if path.is_file())
+        destination = Path(self.build_lib) / "openloong" / "configs"
+        outputs.extend(str(path) for path in sorted(destination.rglob("*")) if path.is_file())
         return outputs
 
 

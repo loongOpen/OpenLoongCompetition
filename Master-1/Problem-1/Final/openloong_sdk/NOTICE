@@ -9,26 +9,24 @@ This product includes software developed at
 Third-party and derived-work notices
 ------------------------------------
 
-1. MocapFrame protocol
+1. Robot model
 
-   The wire format implemented by src/control/mocap.py is derived from the
-   plan_teleop_wbc MocapFrame protocol in loong_ctrl_loco_plugin, which is
-   licensed under the Apache License, Version 2.0. The Python implementation in
-   this repository is an independent, bounded codec and does not require the
-   upstream LCM runtime.
+   configs/robots/linglong2/robot.urdf is derived from
+   loong_gui_sim/runtime/linglong2_0/model/LingLong2.0_20260616/LingLong_v2.urdf
+   with movable head_yaw_joint and head_pitch_joint enabled. Its mesh references
+   are preserved. The SDK uses the joint and link geometry for kinematics and
+   does not redistribute the mesh files.
 
-2. Robot model
+2. Ankle calibration
 
-   robot/linglong_l_v2/robot.urdf is derived from
-   loong_gui_sim/runtime/linglong2_0/config/linglongT.urdf. The source file was
-   exported with SolidWorks to URDF Exporter (Stephen Brawner and contributors)
-   and is redistributed here for kinematics use. The URDF references mesh files
-   that are not included in this repository.
+   configs/robots/linglong2/joint_map.ini is the OpenLoong joint_map reference
+   calibration from the linglongv2.0 branch, revision 8ae6b0f. The Python
+   adapter calls the deployment's separately supplied native mapping library.
 
-3. Motion samples
+3. Historical motion sample credits
 
-   Files under examples/motions/ are sample recordings from the OpenLoong
-   project and are provided for offline playback examples only.
+   Earlier releases included two-hand recordings from the OpenLoong project
+   and an authored seated motion for LingLong 2.1.
 
 If you redistribute this repository or a wheel built from it, retain this
 NOTICE file and the LICENSE file together with the package.

@@ -1,14 +1,29 @@
-"""Logical joint metadata and inertial feedback."""
+"""Native joint feedback, control inputs and validation."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import KW_ONLY, dataclass
 import math
 from numbers import Real
-from typing import Iterable
 
 
 UINT64_MAX = (1 << 64) - 1
 FLOAT32_MAX = 3.4028234663852886e38
+
+# The UDP body has no names or map: both feedback and commands use these
+# logical slots even when individual actuators are absent.
+LOGICAL_JOINT_ORDER = (
+    "left_shoulder_pitch", "left_shoulder_roll", "left_shoulder_yaw", "left_elbow",
+    "left_wrist_roll", "left_wrist_pitch", "left_wrist_yaw",
+    "right_shoulder_pitch", "right_shoulder_roll", "right_shoulder_yaw", "right_elbow",
+    "right_wrist_roll", "right_wrist_pitch", "right_wrist_yaw",
+    "head_yaw", "head_pitch", "waist_yaw", "waist_pitch", "waist_roll",
+    "left_hip_pitch", "left_hip_roll", "left_hip_yaw", "left_knee", "left_ankle_pitch", "left_ankle_roll",
+    "right_hip_pitch", "right_hip_roll", "right_hip_yaw", "right_knee", "right_ankle_pitch", "right_ankle_roll",
+)
+LOGICAL_JOINT_COUNT = len(LOGICAL_JOINT_ORDER)
+ARM_JOINT_NAMES = LOGICAL_JOINT_ORDER[:14]
+HEAD_JOINT_NAMES = LOGICAL_JOINT_ORDER[14:16]
 
 
 class JointValidationError(ValueError):
@@ -52,101 +67,181 @@ def _text(value: str, name: str) -> str:
 
 
 @dataclass(frozen=True)
-class RobotInfo:
-    model: str
-    joint_names: tuple[str, ...]
-    hand_dofs: tuple[int, int] = (6, 6)
-    active_ids: tuple[int, ...] = ()
-    layout_version: str = "1"
-    coordinate_space: str = "virtual_joint"
-    gain_space: str = "virtual_joint"
-    supported_modes: tuple[str, ...] = ("joint_pd",)
-    enable_values: tuple[int, ...] = (0, 1)
-    q_lower: tuple[float, ...] = ()
-    q_upper: tuple[float, ...] = ()
-    dq_max: tuple[float, ...] = ()
-    tau_max: tuple[float, ...] = ()
-    kp_max: tuple[float, ...] = ()
-    kd_max: tuple[float, ...] = ()
-    max_torque_max: tuple[float, ...] = ()
-    abi_version: int = 1
-    backend: str = "unknown"
-    stop_action: str = "unknown"
-    pd_execution: str = "unknown"
-    timestamps: str = "unknown"
-    published_sequence_semantics: str = "unknown"
+class JointConnection:
+    """Address of the native joint feedback (UDP 8006) and optional teleop command (UDP 7667) endpoints."""
+
+    host: str
+    _: KW_ONLY
+    feedback_port: int | None = 8006
+    command_port: int | None = None
 
     def __post_init__(self) -> None:
-        _text(self.model, "model")
-        _text(self.layout_version, "layout_version")
-        integer(self.abi_version, "abi_version", minimum=1)
-        for field in ("backend", "stop_action", "pd_execution", "timestamps", "published_sequence_semantics"):
-            _text(getattr(self, field), field)
-        if self.coordinate_space != "virtual_joint" or self.gain_space != "virtual_joint":
-            raise JointValidationError("joint control requires virtual_joint coordinates and gains")
-        names = tuple(_text(name, "joint name") for name in self.joint_names)
-        if not names or len(set(names)) != len(names):
-            raise JointValidationError("joint_names must be nonempty and unique")
-        object.__setattr__(self, "joint_names", names)
-        active = tuple(self.active_ids)
-        if not active:
-            active = tuple(range(len(names)))
-        if len(set(active)) != len(active):
-            raise JointValidationError("active_ids must be unique")
-        for value in active:
-            integer(value, "active joint id", maximum=len(names) - 1)
-        object.__setattr__(self, "active_ids", active)
-        hands = tuple(self.hand_dofs)
-        if len(hands) != 2:
-            raise JointValidationError("hand_dofs must contain left and right counts")
-        for count in hands:
-            integer(count, "hand dofs", maximum=64)
-        object.__setattr__(self, "hand_dofs", hands)
-        modes = tuple(_text(mode, "mode") for mode in self.supported_modes)
-        if not modes or len(set(modes)) != len(modes):
-            raise JointValidationError("supported_modes must be nonempty and unique")
-        object.__setattr__(self, "supported_modes", modes)
-        enables = tuple(self.enable_values)
-        if not enables or len(set(enables)) != len(enables):
-            raise JointValidationError("enable_values must be nonempty and unique")
-        for value in enables:
-            integer(value, "enable value", minimum=-1, maximum=2)
-        object.__setattr__(self, "enable_values", enables)
-        for field in ("q_lower", "q_upper", "dq_max", "tau_max", "kp_max", "kd_max", "max_torque_max"):
-            checked = vector(getattr(self, field), field,
-                             minimum=None if field.startswith("q_") else 0)
-            if checked and len(checked) != self.joint_count:
-                raise JointValidationError(f"{field} requires {self.joint_count} values")
-            object.__setattr__(self, field, checked)
-        if bool(self.q_lower) != bool(self.q_upper):
-            raise JointValidationError("q_lower and q_upper must both be provided or both omitted")
-        if any(lo > hi for lo, hi in zip(self.q_lower, self.q_upper)):
-            raise JointValidationError("joint lower bounds exceed upper bounds")
-
-    @property
-    def joint_count(self) -> int:
-        return len(self.joint_names)
+        _text(self.host, "host")
+        if self.feedback_port is not None:
+            integer(self.feedback_port, "feedback_port", minimum=1, maximum=65535)
+        if self.command_port is not None:
+            integer(self.command_port, "command_port", minimum=1, maximum=65535)
+            if self.feedback_port is not None and self.command_port == self.feedback_port:
+                raise JointValidationError("feedback_port and command_port must be distinct")
 
 
 @dataclass(frozen=True)
 class ImuState:
+    """Body-frame FLU IMU telemetry from the native Plan 23 packet.
+
+    ``rpy`` is ``(roll, pitch, yaw)`` in radians using ``Rz(yaw) @ Ry(pitch) @ Rx(roll)``
+    (extrinsic X-Y-Z / intrinsic Z-Y-X, matching :meth:`Pose.from_rpy`). ``gyro`` is
+    body-frame angular velocity in rad/s. ``acc`` is body-frame proper acceleration
+    forwarded from the robot interface (approximately ``(0, 0, +9.81)`` at level rest).
+    """
+
     rpy: tuple[float, ...]
     gyro: tuple[float, ...]
     acc: tuple[float, ...]
-    valid: bool = False
-    frame: str = "unknown"
-    source_tick: int | None = None
-    source_age_ms: float | None = None
-    timestamp_kind: str = "unknown"
+    # Packet assembly / host dequeue times. These do not date the IMU measurement itself.
+    timestamp: float | None = None
+    received_monotonic_ns: int | None = None
 
     def __post_init__(self) -> None:
         for field in ("rpy", "gyro", "acc"):
             object.__setattr__(self, field, vector(getattr(self, field), field, size=3))
-        if not isinstance(self.valid, bool):
-            raise JointValidationError("IMU valid must be bool")
-        _text(self.frame, "IMU frame")
-        _text(self.timestamp_kind, "timestamp_kind")
-        if self.source_tick is not None:
-            integer(self.source_tick, "IMU source_tick")
-        if self.source_age_ms is not None:
-            number(self.source_age_ms, "IMU source_age_ms", minimum=0)
+
+    @property
+    def quaternion(self) -> tuple[float, float, float, float]:
+        """Unit ``(w, x, y, z)`` body-to-world orientation corresponding to ``rpy``."""
+        roll, pitch, yaw = (0.5 * angle for angle in self.rpy)
+        sr, cr = math.sin(roll), math.cos(roll)
+        sp, cp = math.sin(pitch), math.cos(pitch)
+        sy, cy = math.sin(yaw), math.cos(yaw)
+        w = cr * cp * cy + sr * sp * sy
+        x = sr * cp * cy - cr * sp * sy
+        y = cr * sp * cy + sr * cp * sy
+        z = cr * cp * sy - sr * sp * cy
+        norm = math.hypot(w, x, y, z)
+        w, x, y, z = w / norm, x / norm, y / norm, z / norm
+        return (-w, -x, -y, -z) if w < 0.0 else (w, x, y, z)
+
+    @property
+    def projected_gravity(self) -> tuple[float, float, float]:
+        """Unit world-down vector ``(0, 0, -1)`` expressed in the body FLU frame."""
+        roll, pitch, _ = self.rpy
+        return (
+            math.sin(pitch),
+            -math.sin(roll) * math.cos(pitch),
+            -math.cos(roll) * math.cos(pitch),
+        )
+
+
+@dataclass(frozen=True)
+class MotorState:
+    """One logical axis of the native feedback packet."""
+    name: str
+    index: int
+    timestamp: float
+    received_monotonic_ns: int | None
+    q: float
+    dq: float
+    tau: float
+    target_q: float
+    target_dq: float
+    target_tau: float
+    driver_temperature: int
+    driver_state: int
+    driver_error: int
+
+
+@dataclass(frozen=True)
+class FingerState:
+    """One hand channel in native position units."""
+    side: str
+    index: int
+    timestamp: float
+    received_monotonic_ns: int | None
+    position: float
+    target_position: float
+
+
+@dataclass(frozen=True)
+class MotorsState:
+    """Logical joint values and driver diagnostics in the configured slot order."""
+    timestamp: float
+    received_monotonic_ns: int | None
+    plan_key: int
+    plan_name: str
+    q: tuple[float, ...]
+    dq: tuple[float, ...]
+    tau: tuple[float, ...]
+    target_q: tuple[float, ...]
+    target_dq: tuple[float, ...]
+    target_tau: tuple[float, ...]
+    driver_temperature: tuple[int, ...]
+    driver_state: tuple[int, ...]
+    driver_error: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class FingersState:
+    """Actual and echoed hand targets in each hand's native channel order."""
+    timestamp: float
+    received_monotonic_ns: int | None
+    plan_key: int
+    plan_name: str
+    left_fingers: tuple[float, ...]
+    right_fingers: tuple[float, ...]
+    target_left_fingers: tuple[float, ...]
+    target_right_fingers: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class JntSdkState:
+    """One interface feedback packet in the robot's virtual-joint order.
+
+    ``timestamp`` is the robot interface's packet assembly time in seconds.
+    ``received_monotonic_ns`` is the local time at which the client dequeued
+    the datagram.
+    """
+
+    timestamp: float
+    received_monotonic_ns: int | None
+    operator_key: int
+    plan_key: int
+    plan_name: str
+    run_state: int
+    task_state: int
+    joystick: tuple[float, ...]
+    imu: ImuState
+    q: tuple[float, ...]
+    dq: tuple[float, ...]
+    tau: tuple[float, ...]
+    driver_temperature: tuple[int, ...]
+    driver_state: tuple[int, ...]
+    driver_error: tuple[int, ...]
+    target_q: tuple[float, ...]
+    target_dq: tuple[float, ...]
+    target_tau: tuple[float, ...]
+    left_fingers: tuple[float, ...]
+    right_fingers: tuple[float, ...]
+    target_left_fingers: tuple[float, ...]
+    target_right_fingers: tuple[float, ...]
+
+    @property
+    def motors(self) -> MotorsState:
+        return MotorsState(self.timestamp, self.received_monotonic_ns, self.plan_key, self.plan_name,
+                          self.q, self.dq, self.tau, self.target_q, self.target_dq, self.target_tau,
+                          self.driver_temperature, self.driver_state, self.driver_error)
+
+    @property
+    def fingers(self) -> FingersState:
+        return FingersState(self.timestamp, self.received_monotonic_ns, self.plan_key, self.plan_name,
+                           self.left_fingers, self.right_fingers, self.target_left_fingers, self.target_right_fingers)
+
+    def _motor_at(self, i: int) -> MotorState:
+        return MotorState(LOGICAL_JOINT_ORDER[i], i, self.timestamp, self.received_monotonic_ns,
+                          self.q[i], self.dq[i], self.tau[i], self.target_q[i], self.target_dq[i],
+                          self.target_tau[i], self.driver_temperature[i], self.driver_state[i], self.driver_error[i])
+
+    def _finger_at(self, side: str, index: int) -> FingerState:
+        positions, targets = ((self.left_fingers, self.target_left_fingers) if side == "left"
+                              else (self.right_fingers, self.target_right_fingers))
+        integer(index, f"{side} finger index", maximum=len(positions) - 1)
+        return FingerState(side, index, self.timestamp, self.received_monotonic_ns, positions[index], targets[index])

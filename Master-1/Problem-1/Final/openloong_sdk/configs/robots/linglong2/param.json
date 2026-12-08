@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "dt": 0.01,
+  "urdf_joint_suffix": "_joint",
+  "joint_order": [
+    "left_shoulder_pitch", "left_shoulder_roll", "left_shoulder_yaw", "left_elbow", "left_wrist_roll", "left_wrist_pitch", "left_wrist_yaw",
+    "right_shoulder_pitch", "right_shoulder_roll", "right_shoulder_yaw", "right_elbow", "right_wrist_roll", "right_wrist_pitch", "right_wrist_yaw",
+    "head_yaw", "head_pitch", "waist_yaw", "waist_pitch", "waist_roll",
+    "left_hip_pitch", "left_hip_roll", "left_hip_yaw", "left_knee", "left_ankle_pitch", "left_ankle_roll",
+    "right_hip_pitch", "right_hip_roll", "right_hip_yaw", "right_knee", "right_ankle_pitch", "right_ankle_roll"
+  ],
+  "disabled_joints": ["waist_roll"],
+  "init_pos": [
+    0.0, 0.2, 0.0, 1.15, 0.0, 0.0, 0.0,
+    0.0, -0.2, 0.0, 1.15, 0.0, 0.0, 0.0,
+    0.0, 0.0, 0.0, 0.0, 0.0,
+    -0.23, 0.0, 0.0, 0.3, -0.14, 0.0,
+    -0.23, 0.0, 0.0, 0.3, -0.14, 0.0
+  ],
+  "kp": [
+    120.0, 80.0, 80.0, 80.0, 15.0, 15.0, 15.0,
+    120.0, 80.0, 80.0, 80.0, 15.0, 15.0, 15.0,
+    20.0, 20.0, 200.0, 200.0, 0.0,
+    280.0, 350.0, 150.0, 280.0, 100.0, 60.0,
+    280.0, 350.0, 150.0, 280.0, 100.0, 60.0
+  ],
+  "kd": [
+    1.5, 1.5, 1.5, 1.5, 1.0, 1.0, 1.0,
+    1.5, 1.5, 1.5, 1.5, 1.0, 1.0, 1.0,
+    0.1, 0.1, 5.0, 5.0, 0.0,
+    14.0, 14.0, 5.0, 14.0, 5.0, 5.0,
+    14.0, 14.0, 5.0, 14.0, 5.0, 5.0
+  ],
+  "limits": {
+    "q_lower": [
+      -2.967059728, -0.087266463, -2.967059728, -0.785398163, -2.967059728, -1.396263402, -1.396263402,
+      -2.967059728, -3.228859116, -2.967059728, -0.785398163, -2.967059728, -1.396263402, -1.396263402,
+      -1.5707963, -0.7853982, -0.7, -1.5, 0.0,
+      -1.5708, -0.3491, -2.79, -0.17, -0.8029, -0.52,
+      -1.5708, -0.7854, -2.79, -0.17, -0.8029, -0.52
+    ],
+    "q_upper": [
+      2.967059728, 3.228859116, 2.967059728, 1.57, 2.967059728, 1.396263402, 1.396263402,
+      2.967059728, 0.087266463, 2.967059728, 1.57, 2.967059728, 1.396263402, 1.396263402,
+      1.5707963, 0.7853982, 0.7, 1.5, 0.0,
+      0.7854, 0.7854, 2.79, 1.9, 0.61, 0.52,
+      0.7854, 0.3491, 2.79, 1.9, 0.61, 0.52
+    ],
+    "dq_max": [
+      10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0,
+      10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0,
+      10.0, 10.0, 10.0, 10.0, 0.0,
+      10.0, 10.0, 10.0, 10.0, 20.0, 20.0,
+      10.0, 10.0, 10.0, 10.0, 20.0, 20.0
+    ]
+  },
+  "chains": {
+    "left_arm": {
+      "base_link": "base_link",
+      "end_link": "left_wrist_yaw_link",
+      "active_joints": [
+        "left_shoulder_pitch", "left_shoulder_roll", "left_shoulder_yaw", "left_elbow",
+        "left_wrist_roll", "left_wrist_pitch", "left_wrist_yaw"
+      ]
+    },
+    "right_arm": {
+      "base_link": "base_link",
+      "end_link": "right_wrist_yaw_link",
+      "active_joints": [
+        "right_shoulder_pitch", "right_shoulder_roll", "right_shoulder_yaw", "right_elbow",
+        "right_wrist_roll", "right_wrist_pitch", "right_wrist_yaw"
+      ]
+    },
+    "left_foot": {
+      "base_link": "base_link",
+      "end_link": "left_ankle_roll_link",
+      "tcp_xyz": [0.020, 0.0, -0.076],
+      "active_joints": ["left_hip_pitch", "left_hip_roll", "left_hip_yaw", "left_knee", "left_ankle_pitch", "left_ankle_roll"]
+    },
+    "right_foot": {
+      "base_link": "base_link",
+      "end_link": "right_ankle_roll_link",
+      "tcp_xyz": [0.020, 0.0, -0.076],
+      "active_joints": ["right_hip_pitch", "right_hip_roll", "right_hip_yaw", "right_knee", "right_ankle_pitch", "right_ankle_roll"]
+    }
+  },
+  "teleop": {
+    "feedback_port": 8006,
+    "command_port": 7667,
+    "plan_key": 301,
+    "plan_name": "teleopWBC",
+    "hand_dofs": [6, 6],
+    "arm_send_hz": 50.0,
+    "arm_max_speed_rad_s": 0.8,
+    "head_max_speed_rad_s": 1.0,
+    "head_q_lower": [-0.6, -0.4],
+    "head_q_upper": [0.6, 0.65],
+    "stand_arm_pos": [
+      0.0, 0.2, 0.0, 1.15, 0.0, 0.0, 0.0,
+      0.0, -0.2, 0.0, 1.15, 0.0, 0.0, 0.0
+    ]
+  }
+}

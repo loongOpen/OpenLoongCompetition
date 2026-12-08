@@ -1,7 +1,11 @@
-# robot/ is the source of truth; setup.py copies model directories into wheels.
+include install.sh
 include LICENSE
 include NOTICE
 include CHANGELOG.md
-graft robot
-global-exclude *.onnx *.pt *.pth *.ckpt
+prune resources
+prune configs
+include configs/robots/*/param.json configs/robots/*/robot.urdf
+recursive-include examples *.py
+include examples/README.md docs/API.md
+include tools/source_import.py
 global-exclude __pycache__ *.py[cod]

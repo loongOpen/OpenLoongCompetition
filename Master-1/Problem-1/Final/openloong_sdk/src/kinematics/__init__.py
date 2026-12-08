@@ -1,7 +1,10 @@
-"""Pure URDF forward and inverse kinematics, independent of robot transport."""
+"""URDF forward and inverse kinematics."""
 
+from .kinematics import Kinematics
 from .model import KinematicChain
-from .types import IKResult, KinematicsError, Pose
 from .solver import solve_ik
+from .types import IKResult, KinematicsError, Pose
 
-__all__ = ["KinematicChain", "Pose", "IKResult", "KinematicsError", "solve_ik"]
+__all__ = [
+    "Kinematics", "KinematicChain", "Pose", "IKResult", "KinematicsError", "solve_ik",
+]

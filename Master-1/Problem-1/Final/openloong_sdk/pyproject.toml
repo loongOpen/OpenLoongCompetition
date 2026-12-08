@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openloong-sdk"
-version = "0.13.0"
-description = "OpenLoong host SDK for native robot feedback, arm trajectories and URDF kinematics"
+version = "0.16.0"
+description = "OpenLoong Plan 301 (plan_teleop_wbc) upper-body, hand and head teleop SDK, telemetry and kinematics"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
@@ -23,19 +23,10 @@ classifiers = [
 ]
 dependencies = ["numpy"]
 
-[project.optional-dependencies]
-test = ["pytest"]
-
 [project.urls]
 Homepage = "https://www.openloong.net/"
 
 [tool.setuptools]
 package-dir = {openloong = "src"}
-packages = ["openloong", "openloong.control", "openloong.kinematics"]
+packages = ["openloong", "openloong.common", "openloong.control", "openloong.kinematics"]
 include-package-data = false
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]
-python_files = ["test_*.py"]
-addopts = ["--import-mode=importlib"]

@@ -65,6 +65,12 @@ def _unit_vector(values: tuple[float, ...], name: str) -> tuple[float, ...]:
     return tuple(value / norm for value in scaled)
 
 
+def _skew(vector: np.ndarray) -> np.ndarray:
+    """Return the matrix representing the cross product with vector."""
+    x, y, z = vector
+    return np.array(((0.0, -z, y), (z, 0.0, -x), (-y, x, 0.0)))
+
+
 def _rpy_matrix(rpy: Iterable[float]) -> np.ndarray:
     roll, pitch, yaw = _vector(rpy, "rpy", size=3)
     sr, cr = math.sin(roll), math.cos(roll)
@@ -77,15 +83,23 @@ def _rpy_matrix(rpy: Iterable[float]) -> np.ndarray:
     ], dtype=float)
 
 
-def _checked_rotation(value: object) -> np.ndarray:
+def _checked_rotation(value: object, *, orthogonalize: bool = False) -> np.ndarray:
     try:
         rotation = np.array(value, dtype=float, copy=True)
     except (TypeError, ValueError, OverflowError) as error:
         raise KinematicsError("rotation must be a finite 3x3 matrix") from error
     if rotation.shape != (3, 3) or not np.isfinite(rotation).all():
         raise KinematicsError("rotation must be a finite 3x3 matrix")
-    if (not np.allclose(rotation.T @ rotation, np.eye(3), atol=1e-8, rtol=1e-8)
-            or not math.isclose(float(np.linalg.det(rotation)), 1.0, abs_tol=1e-8, rel_tol=1e-8)):
+    det = float(np.linalg.det(rotation))
+    if orthogonalize:
+        if not math.isfinite(det) or det <= 1e-6:
+            raise KinematicsError("rotation must have a positive determinant to orthogonalize")
+        u, _, vh = np.linalg.svd(rotation)
+        uv = u @ vh
+        return u @ np.diag((1.0, 1.0, 1.0 if float(np.linalg.det(uv)) >= 0.0 else -1.0)) @ vh
+    # 1e-5 accommodates float32 SE(3) matrices (~1.2e-7 rounding) while rejecting shears and scaling.
+    if (not np.allclose(rotation.T @ rotation, np.eye(3), atol=1e-5, rtol=1e-5)
+            or not math.isclose(det, 1.0, abs_tol=1e-5, rel_tol=1e-5)):
         raise KinematicsError("rotation must be orthonormal with determinant +1")
     return rotation
 
@@ -124,13 +138,9 @@ def _matrix_quaternion(rotation: np.ndarray) -> tuple[float, float, float, float
     return result
 
 
-def _rotation_vector(matrix: object) -> np.ndarray:
-    """Return the shortest SO(3) logarithm, stable near zero and pi.
-
-    For a base-frame error use ``_rotation_vector(R_target @ R_current.T)``.
-    At exactly pi the two axis signs are equivalent.
-    """
-    w, x, y, z = _matrix_quaternion(_checked_rotation(matrix))
+def _rotation_vector_unchecked(matrix: np.ndarray) -> np.ndarray:
+    """Fast SO(3) logarithm for known-orthonormal 3x3 rotation matrices."""
+    w, x, y, z = _matrix_quaternion(matrix)
     vector = np.array((x, y, z), dtype=float)
     sine_half = math.hypot(x, y, z)
     if sine_half < 1e-8:
@@ -139,9 +149,18 @@ def _rotation_vector(matrix: object) -> np.ndarray:
     return vector * (angle / sine_half)
 
 
+def _rotation_vector(matrix: object) -> np.ndarray:
+    """Return the shortest SO(3) logarithm, stable near zero and pi.
+
+    For a base-frame error use ``_rotation_vector(R_target @ R_current.T)``.
+    At exactly pi the two axis signs are equivalent.
+    """
+    return _rotation_vector_unchecked(_checked_rotation(matrix))
+
+
 @dataclass(frozen=True)
 class Pose:
-    """A TCP pose expressed in the chain's ``base_link`` frame.
+    """A rigid pose expressed in its reference frame.
 
     ``position`` is xyz in metres. ``quaternion`` is wxyz and is normalized
     during construction. RPY constructors use ``Rz(yaw) @ Ry(pitch) @ Rx(roll)``.
@@ -162,17 +181,21 @@ class Pose:
         return cls(_vector(position, "position", size=3), _matrix_quaternion(_rpy_matrix(rpy)))
 
     @classmethod
-    def from_matrix(cls, matrix: object) -> Pose:
-        """Construct from a finite rigid 4x4 homogeneous transform."""
+    def from_matrix(cls, matrix: object, *, orthogonalize: bool = False) -> Pose:
+        """Construct from a finite rigid 4x4 homogeneous transform.
+
+        Float32 rotation rounding is accepted and re-normalized onto SO(3); pass
+        ``orthogonalize=True`` to project noisier positive-determinant 3x3 blocks via SVD.
+        """
         try:
             transform = np.array(matrix, dtype=float, copy=True)
         except (TypeError, ValueError, OverflowError) as error:
             raise KinematicsError("pose matrix must be a finite 4x4 matrix") from error
         if transform.shape != (4, 4) or not np.isfinite(transform).all():
             raise KinematicsError("pose matrix must be a finite 4x4 matrix")
-        if not np.allclose(transform[3], (0.0, 0.0, 0.0, 1.0), atol=1e-9, rtol=0.0):
+        if not np.allclose(transform[3], (0.0, 0.0, 0.0, 1.0), atol=1e-6, rtol=0.0):
             raise KinematicsError("pose matrix last row must be [0, 0, 0, 1]")
-        rotation = _checked_rotation(transform[:3, :3])
+        rotation = _checked_rotation(transform[:3, :3], orthogonalize=orthogonalize)
         return cls(tuple(transform[:3, 3]), _matrix_quaternion(rotation))
 
     @property
@@ -240,3 +263,16 @@ class IKResult:
         for name, value in zip(self.joint_names, self.q):
             values[lookup[name]] = value
         return tuple(values)
+
+
+def measured_in_bounds(q, lower, upper, *, joint_names=None):
+    # Native feedback is float32, including values exactly on a configured bound.
+    q = np.asarray(q, dtype=float)
+    lo, hi = np.asarray(lower, dtype=float), np.asarray(upper, dtype=float)
+    outside = np.flatnonzero((q < np.minimum(lo, lo.astype(np.float32))) |
+                             (q > np.maximum(hi, hi.astype(np.float32))))
+    if outside.size:
+        i = int(outside[0])
+        label = joint_names[i] if joint_names is not None else "measured seed"
+        raise KinematicsError(f"{label}: {q[i]:g} rad outside joint position limits [{lo[i]:g}, {hi[i]:g}] rad")
+    return np.clip(q, lo, hi)

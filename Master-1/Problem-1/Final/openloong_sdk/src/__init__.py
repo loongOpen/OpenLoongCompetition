@@ -1,14 +1,66 @@
-"""OpenLoong host SDK for robot feedback, arm trajectories and URDF kinematics."""
+"""OpenLoong host SDK for Plan 301 (plan_teleop_wbc) upper-body/hand/head control, telemetry and kinematics."""
 
-__version__ = "0.13.0"
+__version__ = "0.16.0"
 
-from .config import ModelLayout, ModelPackage, ModelPackageError, load_model_layout
-from .control import ArmTargetClient, ImuState, JntSdkClient, JntSdkState, JointValidationError, RobotInfo
-from .kinematics import IKResult, KinematicChain, KinematicsError, Pose, solve_ik
+from .common import ConfigError, Configs, JointLimits, TeleopConfig
+from .control import (
+    ARM_JOINT_NAMES,
+    FeedbackClient,
+    FingerState,
+    FingersState,
+    HEAD_JOINT_NAMES,
+    ImuState,
+    JntSdkState,
+    JointConnection,
+    JointValidationError,
+    LOGICAL_JOINT_COUNT,
+    LOGICAL_JOINT_ORDER,
+    MOCAP_FINGERPRINT,
+    MocapDecodeError,
+    MocapFrame,
+    MotorState,
+    MotorsState,
+    TeleopClient,
+    decode_head_angles,
+    decode_jntsdk_state,
+    decode_mocap_frame,
+    encode_head_pose,
+    encode_mocap_frame,
+)
+from .kinematics import IKResult, KinematicChain, Kinematics, KinematicsError, Pose, solve_ik
 
 __all__ = [
     "__version__",
-    "ArmTargetClient", "ImuState", "JntSdkClient", "JntSdkState", "JointValidationError", "RobotInfo",
-    "IKResult", "KinematicChain", "KinematicsError", "Pose", "solve_ik",
-    "ModelLayout", "ModelPackage", "ModelPackageError", "load_model_layout",
+    "ARM_JOINT_NAMES",
+    "ConfigError",
+    "Configs",
+    "FeedbackClient",
+    "FingerState",
+    "FingersState",
+    "HEAD_JOINT_NAMES",
+    "IKResult",
+    "ImuState",
+    "JntSdkState",
+    "JointConnection",
+    "JointLimits",
+    "JointValidationError",
+    "KinematicChain",
+    "Kinematics",
+    "KinematicsError",
+    "LOGICAL_JOINT_COUNT",
+    "LOGICAL_JOINT_ORDER",
+    "MOCAP_FINGERPRINT",
+    "MocapDecodeError",
+    "MocapFrame",
+    "MotorState",
+    "MotorsState",
+    "Pose",
+    "TeleopClient",
+    "TeleopConfig",
+    "decode_head_angles",
+    "decode_jntsdk_state",
+    "decode_mocap_frame",
+    "encode_head_pose",
+    "encode_mocap_frame",
+    "solve_ik",
 ]
