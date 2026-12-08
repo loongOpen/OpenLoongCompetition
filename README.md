@@ -1,4 +1,4 @@
-# OpenLoong Competition（青龙 / 玲珑开源人形机器人竞赛）
+# OpenLoong Competition（青龙 / 灵龙开源人形机器人竞赛）
 
 本仓库包含 OpenLoong 人形机器人竞赛赛题说明、官方仿真程序、竞赛版 `openloong_sdk` 及基线参考代码。
 
@@ -6,7 +6,7 @@
 
 | 赛项 | 路径 | 平台与控制框架 | 说明 |
 | --- | --- | --- | --- |
-| **Master-1 · 赛题一**：工厂警示取货与方向引导动作复刻 | [`Master-1/Problem-1/`](Master-1/Problem-1/README.md) | 玲珑 2.0（LingLong 2.0）+ `plan_teleop_wbc`（Plan 301） | 基于单目 RGB 视频实时人体姿态估计与动作重映射，复刻停止警示、取货引导与转运方向引导动作 |
+| **Master-1 · 赛题一**：工厂警示取货与方向引导动作复刻 | [`Master-1/Problem-1/`](Master-1/Problem-1/README.md) | 灵龙2.0（LingLong 2.0）+ `plan_teleop_wbc`（Plan 301） | 基于单目 RGB 视频实时人体姿态估计与动作重映射，复刻停止警示、取货引导与转运方向引导动作 |
 
 ## 快速开始（赛题一）
 

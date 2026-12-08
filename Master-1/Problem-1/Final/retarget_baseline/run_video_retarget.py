@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""赛题一基线模板：单目 RGB 视频实时姿态估计 -> 玲珑 2.0 运动学重映射 -> Plan 301/82 (UDP 7667) 流式执行。"""
+"""赛题一基线模板：单目 RGB 视频实时姿态估计 -> 灵龙2.0 运动学重映射 -> Plan 301/82 (UDP 7667) 流式执行。"""
 from __future__ import annotations
 
 import argparse
@@ -123,7 +123,7 @@ class MediaPipePoseEstimator:
 
 
 class LingLongUpperBodyRetargeter:
-    """将人体肩-肘-腕骨骼方向与手势重映射为玲珑 2.0 上肢 14 轴关节角 + 手部开合角。"""
+    """将人体肩-肘-腕骨骼方向与手势重映射为灵龙2.0 上肢 14 轴关节角 + 手部开合角。"""
 
     def __init__(self, cfg: Configs | None = None) -> None:
         self.cfg = Configs.load("linglong2") if cfg is None else cfg
@@ -131,7 +131,7 @@ class LingLongUpperBodyRetargeter:
         self.arm_slots = tuple(self.cfg.joint_index(name) for name in ARM_JOINT_NAMES)
         self._q_prev = list(self.cfg.init_pos)
 
-        # 从 URDF 自动提取玲珑 2.0 左右肩关节在 base_link 下的位置与上臂/前臂几何长度
+        # 从 URDF 自动提取灵龙2.0 左右肩关节在 base_link 下的位置与上臂/前臂几何长度
         zero_q = [0.0] * len(self.cfg.joint_order)
         self._shoulder_pos = {}
         self._upper_len = {}

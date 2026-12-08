@@ -1,6 +1,6 @@
 # OpenLoong SDK (`teleop-wbc-competition`)
 
-面向 **玲珑 2.0（LingLong 2.0）** `plan_teleop_wbc`（Plan 301）竞赛场景的纯 Python SDK（仅依赖 `numpy`，支持 Python 3.10+）。
+面向 **灵龙2.0（LingLong 2.0）** `plan_teleop_wbc`（Plan 301）竞赛场景的纯 Python SDK（仅依赖 `numpy`，支持 Python 3.10+）。
 
 核心包 `src/` 保持清晰的三模块结构：
 - `openloong.common`：机器人参数、关节限位与 `TeleopConfig` 配置加载（`Configs`）

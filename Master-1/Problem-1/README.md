@@ -2,7 +2,7 @@
 
 ## 1. 赛题概述
 
-在智能制造与仓储物流场景中，人形机器人需要通过直观、标准的肢体语言完成现场人员警示、取货示范与转运方向引导。本赛题要求参赛队伍基于**单目 RGB 参考视频**（如 [`Final/Factory-Scenario-Reference.mp4`](Final/Factory-Scenario-Reference.mp4) 及现场评测视频），实时完成**人体三维姿态估计 -> 机器人运动学重映射（Retargeting） -> 机器人在线执行**全链路闭环，驱动**玲珑 2.0（LingLong 2.0）**人形机器人在固定站姿下空手复刻全部引导动作。
+在智能制造与仓储物流场景中，人形机器人需要通过直观、标准的肢体语言完成现场人员警示、取货示范与转运方向引导。本赛题要求参赛队伍基于**单目 RGB 参考视频**（如 [`Final/Factory-Scenario-Reference.mp4`](Final/Factory-Scenario-Reference.mp4) 及现场评测视频），实时完成**人体三维姿态估计 -> 机器人运动学重映射（Retargeting） -> 机器人在线执行**全链路闭环，驱动**灵龙2.0（LingLong 2.0）**人形机器人在固定站姿下空手复刻全部引导动作。
 
 ---
 
@@ -34,7 +34,7 @@ Master-1/Problem-1/
     ├── sim_gui/
     │   └── loong_final_sim_x64.bin        # 官方自包含 MuJoCo 仿真与运控 GUI 程序（Linux x86_64）
     ├── openloong_sdk/                     # 竞赛专用 OpenLoong SDK（teleop-wbc-competition 分支）
-    │   ├── configs/robots/linglong2/      # 玲珑 2.0 31 轴参数配置 param.json 与 robot.urdf
+    │   ├── configs/robots/linglong2/      # 灵龙2.0 31 轴参数配置 param.json 与 robot.urdf
     │   ├── src/                           # common + control (FeedbackClient / TeleopClient) + kinematics 三模块核心库
     │   ├── examples/                      # 独立命令行示例（实时流式重映射与 TXT 轨迹播放）
     │   └── docs/API.md                    # SDK 详细 API 参考
@@ -104,7 +104,7 @@ with TeleopClient("127.0.0.1", configs=cfg) as client:
     client.check_ready()
     for video_frame, timestamp_s in video_reader:
         # 1. 单目 RGB 3D 人体姿态与手势估计
-        # 2. 映射到玲珑 2.0 双臂 14 轴关节角 + 左右手开合角 (0~90°) + 可选头部角
+        # 2. 映射到灵龙2.0 双臂 14 轴关节角 + 左右手开合角 (0~90°) + 可选头部角
         arm_q, left_grip_deg, right_grip_deg, head_q = retarget_model(video_frame, kin)
         # 3. 自动执行 Plan 301 状态检查、首帧五次多项式平滑导入、限位与限速保护并发送
         client.send_upper_body(

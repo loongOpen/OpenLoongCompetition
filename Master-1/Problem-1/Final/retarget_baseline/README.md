@@ -4,8 +4,8 @@
 
 1. **按原视频真实时间戳读取 RGB 帧**（优先使用 `opencv-python`，未安装时自动回退至系统 `ffprobe` + `ffmpeg` 管道解码）；
 2. **人体上肢 + 手部姿态估计插件接口**（内置 `mediapipe` 自动接入示例；参赛队可直接替换为 RTMPose3D、ViTPose、WHAM、HaMeR 等更高精度的身体+手部联合估计模型）；
-3. **玲珑 2.0 运动学重映射器（`LingLongUpperBodyRetargeter`）**：
-   - 将人体肩-肘-腕三维方向向量按玲珑 2.0 上臂/前臂真实连杆长度缩放至 `base_link` 笛卡尔空间；
+3. **灵龙2.0 运动学重映射器（`LingLongUpperBodyRetargeter`）**：
+   - 将人体肩-肘-腕三维方向向量按灵龙2.0 上臂/前臂真实连杆长度缩放至 `base_link` 笛卡尔空间；
    - 结合腕部姿态与零空间自然姿态正则（`posture_target` / `posture_weight`）调用 `openloong.Kinematics` 求解 14 轴双臂角；
    - 同步映射左右手开合度 `[0, 1] -> [0°, 90°]` 与头部水平偏航角 `head_yaw`；
 4. **实时流式执行与可选 JSON 诊断日志**：
